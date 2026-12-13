@@ -33,6 +33,7 @@ async function login() {
 
 useSeoMeta({
   title: 'Connexion',
+  robots: 'noindex, nofollow',
 })
 </script>
 

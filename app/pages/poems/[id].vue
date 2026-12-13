@@ -197,9 +197,20 @@ onUnmounted(() => {
   }
 })
 
+const config = useRuntimeConfig()
+const defaultOgImage = `${String(config.public.siteUrl || '').replace(/\/$/, '')}/og-image.jpg`
+
 useSeoMeta({
   title: () => poem.value?.title ?? 'Poème',
   description: () => poem.value?.excerpt ?? (poem.value?.contentType === 'document' ? 'Document PDF de Yowaki.' : 'Poème de Yowaki.'),
+  ogTitle: () => poem.value?.title ?? 'Yowaki — créations diverses',
+  ogDescription: () => poem.value?.excerpt ?? (poem.value?.contentType === 'document' ? 'Document PDF de Yowaki.' : 'Poème de Yowaki.'),
+  ogType: 'article',
+  ogImage: () => {
+    const image = poem.value?.media.find((item) => item.kind === 'image')
+    return image ? cloudinaryImageUrl(image.url, 1200) : defaultOgImage
+  },
+  ogImageAlt: () => poem.value?.title ?? 'Création de Yowaki',
 })
 </script>
 

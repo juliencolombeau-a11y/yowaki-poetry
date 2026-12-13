@@ -343,6 +343,7 @@ async function logout() {
 
 useSeoMeta({
   title: 'Administration',
+  robots: 'noindex, nofollow',
 })
 </script>
 

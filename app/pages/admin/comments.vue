@@ -136,7 +136,7 @@ function formatDate(value: string) {
   }).format(new Date(value))
 }
 
-useSeoMeta({ title: 'Modération des commentaires' })
+useSeoMeta({ title: 'Modération des commentaires', robots: 'noindex, nofollow' })
 </script>
 
 <template>

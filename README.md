@@ -167,6 +167,15 @@ delete from auth_rate_limits where updated_at < strftime('%s', 'now') - 86400;
 - `server/routes/robots.txt.ts` exclut `/admin`, `/login` et `/api/`.
 - L’URL publique est configurée par `NUXT_PUBLIC_SITE_URL` (valeur par défaut : l’URL de production).
 - `app/error.vue` fournit une page 404/erreur cohérente avec le site.
+- Les pages d’administration et de connexion sont marquées `noindex, nofollow`.
+- Chaque page expose une URL canonique et des métadonnées Open Graph / Twitter.
+
+## Icônes et partage
+
+- `public/favicon.svg` et `public/icons/` : favicon, icône iOS (`apple-touch-icon.png`) et icônes PWA.
+- `public/site.webmanifest` : nom, couleurs et icônes pour l’ajout à l’écran d’accueil.
+- `public/og-image.jpg` : image affichée lors d’un partage social ; les fiches poèmes utilisent leur illustration quand elle existe.
+- Pour régénérer les icônes : `npm install --no-save --package-lock=false sharp && node scripts/generate-icons.mjs`.
 
 ## Structure
 
@@ -184,7 +193,8 @@ server/
   routes/           sitemap.xml et robots.txt
   utils/            Recherche, thèmes, langues, auth, rate limit, Cloudinary
 tests/              Tests unitaires Vitest
-scripts/            Export SQL des données
+scripts/            Export SQL des données et génération des icônes
+public/             Favicon, icônes PWA, manifest et image de partage
 ```
 
 ## Points de vigilance

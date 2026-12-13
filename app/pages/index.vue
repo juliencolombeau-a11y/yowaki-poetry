@@ -184,6 +184,8 @@ function clearFilters() {
 useSeoMeta({
   title: 'Accueil',
   description: 'Bienvenue dans les créations de Yowaki : poèmes, sonnets, calligrammes et documents à parcourir.',
+  ogTitle: 'Yowaki — créations diverses',
+  ogDescription: 'Poèmes, sonnets, calligrammes et documents à parcourir.',
 })
 </script>
 
