@@ -80,15 +80,17 @@ Le serveur de développement applique automatiquement les migrations en attente.
 npx wrangler d1 execute yowaki-poetry --remote --file server/db/migrations/0003_search-text.sql --yes
 npx wrangler d1 execute yowaki-poetry --remote --file server/db/migrations/0004_stanza-themes.sql --yes
 npx wrangler d1 execute yowaki-poetry --remote --file server/db/migrations/0005_auth-rate-limits.sql --yes
+npx wrangler d1 execute yowaki-poetry --remote --file server/db/migrations/0006_clear-stanza-themes.sql --yes
 ```
 
-Ces trois migrations sont nécessaires avant le premier déploiement de cette version :
+Ces quatre migrations sont nécessaires avant le premier déploiement de cette version :
 
 | Migration | Contenu |
 | --- | --- |
 | `0003_search-text.sql` | Ajoute `search_title` / `search_text` et normalise les données existantes pour la recherche sans accents |
 | `0004_stanza-themes.sql` | Reprend les anciens « thèmes » stockés dans `stanza` vers les tables `themes` / `poem_themes` |
 | `0005_auth-rate-limits.sql` | Crée la table de limitation des tentatives de connexion |
+| `0006_clear-stanza-themes.sql` | Vide les valeurs de `stanza` qui ne sont que des thèmes dupliqués (nettoyage des anciennes saisies) |
 
 Pour une future migration, appliquer le fichier de la même manière, puis vérifier le résultat :
 
