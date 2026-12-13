@@ -1,21 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
 
-export function normalizeEmail(value: unknown): string {
-  return typeof value === 'string' ? value.trim().toLowerCase() : ''
-}
-
-export function validatePassword(value: unknown): string {
-  if (typeof value !== 'string' || value.length < 12 || value.length > 128) {
-    throw createError({
-      statusCode: 422,
-      statusMessage: 'Le mot de passe doit contenir entre 12 et 128 caractères.',
-    })
-  }
-
-  return value
-}
-
 export async function findUserByEmail(email: string) {
   const rows = await db
     .select({

@@ -2,7 +2,7 @@ import { asc, isNotNull } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
 
 export default defineEventHandler(async () => {
-  const [collections, forms, themes, meters, rhymeSchemes, languages] = await Promise.all([
+  const [collections, forms, stanzas, meters, rhymeSchemes, themes, languages] = await Promise.all([
     db
       .selectDistinct({ value: schema.poems.collection })
       .from(schema.poems)
@@ -29,6 +29,10 @@ export default defineEventHandler(async () => {
       .where(isNotNull(schema.poems.rhymeScheme))
       .orderBy(asc(schema.poems.rhymeScheme)),
     db
+      .select({ value: schema.themes.name })
+      .from(schema.themes)
+      .orderBy(asc(schema.themes.name)),
+    db
       .select({ value: schema.languages.name })
       .from(schema.languages)
       .orderBy(asc(schema.languages.name)),
@@ -37,6 +41,7 @@ export default defineEventHandler(async () => {
   return {
     collections: collections.map((item) => item.value).filter((value): value is string => Boolean(value)),
     forms: forms.map((item) => item.value).filter((value): value is string => Boolean(value)),
+    stanzas: stanzas.map((item) => item.value).filter((value): value is string => Boolean(value)),
     themes: themes.map((item) => item.value).filter((value): value is string => Boolean(value)),
     meters: meters.map((item) => item.value).filter((value): value is string => Boolean(value)),
     rhymeSchemes: rhymeSchemes.map((item) => item.value).filter((value): value is string => Boolean(value)),

@@ -14,9 +14,9 @@ interface Poem {
   meter: string | null
   rhymeScheme: string | null
   isCalligram: boolean
-  creationDate: string | null
   notes: string | null
   languages: string[]
+  themes: string[]
   media: Array<{
     id: number
     kind: 'image' | 'pdf'
@@ -210,13 +210,54 @@ useSeoMeta({
       <p class="text-overline">{{ poem.contentType === 'document' ? 'Document PDF' : `Poème ${poem.documentOrder}` }}</p>
       <h1 class="text-h3 text-sm-h2 mb-3">{{ poem.title }}</h1>
       <div class="d-flex flex-wrap ga-2 mb-8">
-        <v-chip v-if="poem.collection">{{ poem.collection }}</v-chip>
-        <v-chip v-if="poem.form" variant="outlined">{{ poem.form }}</v-chip>
-        <v-chip v-if="poem.stanza" variant="outlined">Thème : {{ poem.stanza }}</v-chip>
-        <v-chip v-if="poem.meter" variant="outlined">{{ poem.meter }}</v-chip>
-        <v-chip v-if="poem.rhymeScheme" variant="outlined">{{ poem.rhymeScheme }}</v-chip>
-        <v-chip v-for="language in poem.languages" :key="language" variant="outlined">{{ language }}</v-chip>
-        <v-chip v-if="poem.isCalligram" color="secondary">Calligramme</v-chip>
+        <v-chip
+          v-if="poem.collection"
+          :to="{ path: '/', query: { collection: poem.collection } }"
+          link
+        >
+          {{ poem.collection }}
+        </v-chip>
+        <v-chip
+          v-if="poem.form"
+          :to="{ path: '/', query: { form: poem.form } }"
+          variant="outlined"
+          link
+        >
+          {{ poem.form }}
+        </v-chip>
+        <v-chip
+          v-for="theme in poem.themes"
+          :key="theme"
+          :to="{ path: '/', query: { theme } }"
+          variant="outlined"
+          link
+        >
+          {{ theme }}
+        </v-chip>
+        <v-chip v-if="poem.stanza && !poem.themes.includes(poem.stanza)" variant="outlined">Strophe : {{ poem.stanza }}</v-chip>
+        <v-chip v-if="poem.meter" :to="{ path: '/', query: { meter: poem.meter } }" variant="outlined" link>
+          {{ poem.meter }}
+        </v-chip>
+        <v-chip v-if="poem.rhymeScheme" :to="{ path: '/', query: { rhymeScheme: poem.rhymeScheme } }" variant="outlined" link>
+          {{ poem.rhymeScheme }}
+        </v-chip>
+        <v-chip
+          v-for="language in poem.languages"
+          :key="language"
+          :to="{ path: '/', query: { language } }"
+          variant="outlined"
+          link
+        >
+          {{ language }}
+        </v-chip>
+        <v-chip
+          v-if="poem.isCalligram"
+          :to="{ path: '/', query: { calligram: 'true' } }"
+          color="secondary"
+          link
+        >
+          Calligramme
+        </v-chip>
       </div>
       <v-card v-if="poem.contentType === 'poem' && poem.body.trim()" variant="tonal" class="poem-body mb-8">
         <v-card-text>
@@ -232,7 +273,7 @@ useSeoMeta({
           <v-img
             v-for="media in poem.media.filter((item) => item.kind === 'image')"
             :key="media.id"
-            :src="media.url"
+            :src="cloudinaryImageUrl(media.url, 1200)"
             :alt="media.originalFilename || poem.title"
             max-height="600"
             contain

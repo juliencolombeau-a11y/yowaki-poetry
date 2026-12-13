@@ -33,6 +33,7 @@ interface EditablePoem extends AdminPoem {
   meter: string | null
   rhymeScheme: string | null
   languages: string[]
+  themes: string[]
   creationDate: string | null
   notes: string | null
   media: Array<{
@@ -57,6 +58,7 @@ interface AdminPoemsResponse {
 interface ReferencesResponse {
   collections: string[]
   forms: string[]
+  stanzas: string[]
   themes: string[]
   meters: string[]
   rhymeSchemes: string[]
@@ -67,6 +69,7 @@ const search = ref('')
 const collection = ref('')
 const form = ref('')
 const language = ref('')
+const theme = ref('')
 const calligram = ref(false)
 const searchScope = ref<'all' | 'title'>('all')
 const sort = ref('order-asc')
@@ -77,6 +80,7 @@ const adminQuery = computed(() => ({
   collection: collection.value || undefined,
   form: form.value || undefined,
   language: language.value || undefined,
+  theme: theme.value || undefined,
   calligram: calligram.value ? 'true' : undefined,
   searchScope: searchScope.value,
   sort: sort.value,
@@ -96,6 +100,7 @@ const selectedPoem = ref<EditablePoem | null>(null)
 const saveError = ref('')
 const saveSuccess = ref(false)
 const saving = ref(false)
+const deleting = ref(false)
 const mediaKind = ref<'image' | 'pdf'>('image')
 const mediaFile = ref<File | null>(null)
 const mediaError = ref('')
@@ -119,11 +124,13 @@ const newPoem = ref({
   meter: null as string | null,
   rhymeScheme: null as string | null,
   languages: [] as string[],
+  themes: [] as string[],
+  creationDate: null as string | null,
   notes: null as string | null,
   isCalligram: false,
 })
 
-watch([search, collection, form, language, calligram, searchScope, sort], () => {
+watch([search, collection, form, language, theme, calligram, searchScope, sort], () => {
   page.value = 1
 })
 
@@ -132,6 +139,7 @@ function clearFilters() {
   collection.value = ''
   form.value = ''
   language.value = ''
+  theme.value = ''
   calligram.value = false
   searchScope.value = 'all'
   sort.value = 'order-asc'
@@ -151,6 +159,8 @@ function openCreateDialog() {
     meter: null,
     rhymeScheme: null,
     languages: [],
+    themes: [],
+    creationDate: null,
     notes: null,
     isCalligram: false,
   }
@@ -208,6 +218,33 @@ async function savePoem() {
       : 'Enregistrement impossible.'
   } finally {
     saving.value = false
+  }
+}
+
+async function deletePoem() {
+  if (!selectedPoem.value || selectedId.value === null) {
+    return
+  }
+
+  const title = selectedPoem.value.title
+  if (!window.confirm(`Supprimer définitivement « ${title} » ainsi que ses médias ? Cette action est irréversible.`)) {
+    return
+  }
+
+  deleting.value = true
+  saveError.value = ''
+  saveSuccess.value = false
+  try {
+    await $fetch(`/api/admin/poems/${selectedId.value}`, { method: 'DELETE' })
+    selectedPoem.value = null
+    selectedId.value = null
+    await refreshNuxtData('/api/admin/poems')
+  } catch (error: unknown) {
+    saveError.value = error && typeof error === 'object' && 'data' in error
+      ? String((error as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Suppression impossible.')
+      : 'Suppression impossible.'
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -305,7 +342,7 @@ async function logout() {
 }
 
 useSeoMeta({
-  title: 'Administration | Yowaki',
+  title: 'Administration',
 })
 </script>
 
@@ -340,7 +377,8 @@ useSeoMeta({
         </v-row>
         <v-row align="center" class="mt-1">
           <v-col cols="12" md="4">
-            <v-select v-model="sort" :items="[
+            <v-select
+v-model="sort" :items="[
               { title: 'Ordre croissant', value: 'order-asc' },
               { title: 'Ordre décroissant', value: 'order-desc' },
               { title: 'Nom (A-Z)', value: 'title-asc' },
@@ -352,14 +390,17 @@ useSeoMeta({
           </v-col>
         </v-row>
         <v-row align="center" class="mt-1">
-          <v-col cols="12" sm="4">
+          <v-col cols="12" sm="3">
             <v-select v-model="collection" :items="references?.collections" label="Collection" clearable hide-details />
           </v-col>
-          <v-col cols="12" sm="4">
+          <v-col cols="12" sm="3">
             <v-select v-model="form" :items="references?.forms" label="Forme" clearable hide-details />
           </v-col>
-          <v-col cols="12" sm="4">
+          <v-col cols="12" sm="3">
             <v-select v-model="language" :items="references?.languages" label="Langue" clearable hide-details />
+          </v-col>
+          <v-col cols="12" sm="3">
+            <v-select v-model="theme" :items="references?.themes" label="Thème" clearable hide-details />
           </v-col>
         </v-row>
         <v-btn variant="text" prepend-icon="mdi-filter-off" @click="clearFilters">Réinitialiser</v-btn>
@@ -408,6 +449,16 @@ useSeoMeta({
               label="Type de ressource"
             />
             <v-text-field v-model="selectedPoem.title" label="Titre" />
+            <v-row>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="selectedPoem.creationDate"
+                  type="date"
+                  label="Date de création (facultatif)"
+                  clearable
+                />
+              </v-col>
+            </v-row>
             <v-textarea
               v-if="selectedPoem.contentType === 'poem'"
               v-model="selectedPoem.body"
@@ -419,14 +470,26 @@ useSeoMeta({
             <v-row>
               <v-col cols="12" sm="6"><v-combobox v-model="selectedPoem.collection" :items="references?.collections" label="Collection" clearable /></v-col>
               <v-col cols="12" sm="6"><v-combobox v-model="selectedPoem.form" :items="references?.forms" label="Forme" clearable /></v-col>
-              <v-col cols="12" sm="6"><v-combobox v-model="selectedPoem.stanza" :items="references?.themes" label="Thème" clearable /></v-col>
+              <v-col cols="12" sm="6"><v-combobox v-model="selectedPoem.stanza" :items="references?.stanzas" label="Strophe (référence)" clearable /></v-col>
               <v-col cols="12" sm="6"><v-combobox v-model="selectedPoem.meter" :items="references?.meters" label="Métrique" clearable /></v-col>
             </v-row>
+            <v-combobox v-model="selectedPoem.themes" :items="references?.themes" label="Thèmes" multiple chips clearable />
             <v-combobox v-model="selectedPoem.rhymeScheme" :items="references?.rhymeSchemes" label="Schéma de rimes" clearable />
             <v-combobox v-model="selectedPoem.languages" :items="references?.languages" label="Langue(s)" multiple chips clearable />
             <v-textarea v-model="selectedPoem.notes" label="Notes publiques" rows="4" clearable />
             <v-checkbox v-model="selectedPoem.isCalligram" label="Calligramme" />
-            <v-btn color="primary" :loading="saving" @click="savePoem">Enregistrer</v-btn>
+            <div class="d-flex flex-wrap ga-3 align-center">
+              <v-btn color="primary" :loading="saving" @click="savePoem">Enregistrer</v-btn>
+              <v-btn
+                color="error"
+                variant="outlined"
+                prepend-icon="mdi-delete"
+                :loading="deleting"
+                @click="deletePoem"
+              >
+                Supprimer la ressource
+              </v-btn>
+            </div>
             <v-divider class="my-6" />
             <h3 class="text-h6 mb-3">Contributions publiques</h3>
             <v-alert v-if="feedbackSettingsError" type="error" variant="tonal" class="mb-3">{{ feedbackSettingsError }}</v-alert>
@@ -457,7 +520,8 @@ useSeoMeta({
             </p>
             <v-alert v-if="mediaError" type="error" variant="tonal" class="mb-3">{{ mediaError }}</v-alert>
             <v-alert v-if="mediaSuccess" type="success" variant="tonal" class="mb-3">{{ mediaSuccess }}</v-alert>
-            <v-select v-model="mediaKind" :items="[
+            <v-select
+v-model="mediaKind" :items="[
               { title: 'Image', value: 'image' },
               { title: 'PDF', value: 'pdf' },
             ]" label="Type de média" />
@@ -476,11 +540,11 @@ useSeoMeta({
                 <div class="d-flex align-center ga-3">
                   <v-dialog v-if="media.kind === 'image'" max-width="900">
                     <template #activator="{ props }">
-                      <v-img v-bind="props" :src="media.url" :alt="media.originalFilename || selectedPoem.title" width="72" height="72" cover rounded="lg" class="media-thumbnail" />
+                      <v-img v-bind="props" :src="cloudinaryImageUrl(media.url, 144)" :alt="media.originalFilename || selectedPoem.title" width="72" height="72" cover rounded="lg" class="media-thumbnail" />
                     </template>
                     <template #default="{ isActive }">
                       <v-card>
-                        <v-img :src="media.url" :alt="media.originalFilename || selectedPoem.title" max-height="80vh" contain />
+                        <v-img :src="cloudinaryImageUrl(media.url, 1200)" :alt="media.originalFilename || selectedPoem.title" max-height="80vh" contain />
                         <v-card-actions><v-spacer /><v-btn variant="text" @click="isActive.value = false">Fermer</v-btn></v-card-actions>
                       </v-card>
                     </template>
@@ -518,6 +582,7 @@ useSeoMeta({
             label="Type de ressource"
           />
           <v-text-field v-model="newPoem.title" label="Titre" required />
+          <v-text-field v-model="newPoem.creationDate" type="date" label="Date de création (facultatif)" clearable />
           <v-textarea
             v-if="newPoem.contentType === 'poem'"
             v-model="newPoem.body"
@@ -532,9 +597,10 @@ useSeoMeta({
           <v-row>
             <v-col cols="12" sm="6"><v-combobox v-model="newPoem.collection" :items="references?.collections" label="Collection" clearable /></v-col>
             <v-col cols="12" sm="6"><v-combobox v-model="newPoem.form" :items="references?.forms" label="Forme" clearable /></v-col>
-            <v-col cols="12" sm="6"><v-combobox v-model="newPoem.stanza" :items="references?.themes" label="Thème" clearable /></v-col>
+            <v-col cols="12" sm="6"><v-combobox v-model="newPoem.stanza" :items="references?.stanzas" label="Strophe (référence)" clearable /></v-col>
             <v-col cols="12" sm="6"><v-combobox v-model="newPoem.meter" :items="references?.meters" label="Métrique" clearable /></v-col>
           </v-row>
+          <v-combobox v-model="newPoem.themes" :items="references?.themes" label="Thèmes" multiple chips clearable />
           <v-combobox v-model="newPoem.rhymeScheme" :items="references?.rhymeSchemes" label="Schéma de rimes" clearable />
           <v-combobox v-model="newPoem.languages" :items="references?.languages" label="Langue(s)" multiple chips clearable />
           <v-textarea v-model="newPoem.notes" label="Notes publiques" rows="4" clearable />

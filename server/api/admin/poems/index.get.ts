@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, exists, like, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, sql } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
 import { requireAdmin } from '../../../utils/auth'
+import { containsNormalized } from '../../../utils/search'
 
 const pageSize = 50
 
@@ -12,6 +13,7 @@ export default defineEventHandler(async (event) => {
   const collection = typeof query.collection === 'string' ? query.collection.trim() : ''
   const form = typeof query.form === 'string' ? query.form.trim() : ''
   const language = typeof query.language === 'string' ? query.language.trim() : ''
+  const theme = typeof query.theme === 'string' ? query.theme.trim() : ''
   const calligram = query.calligram === 'true'
   const searchScope = query.searchScope === 'title' ? 'title' : 'all'
   const sort = typeof query.sort === 'string' ? query.sort : ''
@@ -20,12 +22,8 @@ export default defineEventHandler(async (event) => {
   const filters = [
     search
       ? searchScope === 'title'
-        ? like(schema.poems.title, `%${search}%`)
-        : or(
-            like(schema.poems.title, `%${search}%`),
-            like(schema.poems.body, `%${search}%`),
-            like(schema.poems.excerpt, `%${search}%`),
-          )
+        ? containsNormalized(schema.poems.searchTitle, search)
+        : containsNormalized(schema.poems.searchText, search)
       : undefined,
     collection ? eq(schema.poems.collection, collection) : undefined,
     form ? eq(schema.poems.form, form) : undefined,
@@ -42,11 +40,25 @@ export default defineEventHandler(async (event) => {
         )
       : undefined,
     calligram ? eq(schema.poems.isCalligram, true) : undefined,
+    theme
+      ? exists(
+          db
+            .select({ poemId: schema.poemThemes.poemId })
+            .from(schema.poemThemes)
+            .innerJoin(schema.themes, eq(schema.themes.id, schema.poemThemes.themeId))
+            .where(
+              and(
+                eq(schema.poemThemes.poemId, schema.poems.id),
+                eq(schema.themes.name, theme),
+              ),
+            ),
+        )
+      : undefined,
   ].filter(Boolean)
   const where = filters.length > 0 ? and(...filters) : undefined
   const orderBy = search
     ? [
-        sql`CASE WHEN ${schema.poems.title} LIKE ${`%${search}%`} THEN 0 ELSE 1 END`,
+        sql`CASE WHEN ${containsNormalized(schema.poems.searchTitle, search)} THEN 0 ELSE 1 END`,
         sort === 'title-desc' ? desc(schema.poems.title) : sort === 'title-asc' ? asc(schema.poems.title) : asc(schema.poems.documentOrder),
       ]
     : sort === 'title-desc'

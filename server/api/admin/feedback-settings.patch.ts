@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
 import { requireAdmin } from '../../utils/auth'
-import { getFeedbackSettings } from '../../utils/feedback'
 
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)

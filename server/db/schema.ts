@@ -19,6 +19,8 @@ export const poems = sqliteTable(
     contentType: text('content_type').notNull().default('poem'),
     creationDate: text('creation_date'),
     notes: text('notes'),
+    searchTitle: text('search_title').notNull().default(''),
+    searchText: text('search_text').notNull().default(''),
     ratingsEnabled: integer('ratings_enabled', { mode: 'boolean' }).notNull().default(true),
     commentsEnabled: integer('comments_enabled', { mode: 'boolean' }).notNull().default(true),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
@@ -159,6 +161,13 @@ export const media = sqliteTable(
     poemKindUnique: uniqueIndex('media_poem_kind_unique').on(table.poemId, table.kind),
   }),
 )
+
+export const authRateLimits = sqliteTable('auth_rate_limits', {
+  key: text('key').primaryKey(),
+  windowStart: integer('window_start').notNull(),
+  count: integer('count').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
 
 export const users = sqliteTable(
   'users',

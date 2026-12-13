@@ -54,7 +54,7 @@ const { data: commentsResponse, status, error, refresh } = await useFetch<Commen
   }),
 })
 const comments = computed(() => commentsResponse.value?.data ?? [])
-const { data: feedbackSettings, error: feedbackSettingsLoadError, refresh: refreshSettings } = await useFetch<FeedbackSettings>('/api/admin/feedback-settings', {
+const { data: feedbackSettings, error: feedbackSettingsLoadError } = await useFetch<FeedbackSettings>('/api/admin/feedback-settings', {
   default: () => ({ ratingsEnabled: true, commentsEnabled: true }),
 })
 
@@ -136,7 +136,7 @@ function formatDate(value: string) {
   }).format(new Date(value))
 }
 
-useSeoMeta({ title: 'Modération des commentaires | Yowaki' })
+useSeoMeta({ title: 'Modération des commentaires' })
 </script>
 
 <template>

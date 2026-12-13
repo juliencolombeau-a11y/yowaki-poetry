@@ -32,7 +32,7 @@ async function login() {
 }
 
 useSeoMeta({
-  title: 'Connexion | Yowaki',
+  title: 'Connexion',
 })
 </script>
 

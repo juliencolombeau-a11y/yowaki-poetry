@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
 import { requireAdmin } from '../../../utils/auth'
 import { normalizePoemLanguages, replacePoemLanguages } from '../../../utils/poem-languages'
+import { normalizePoemThemes, replacePoemThemes } from '../../../utils/poem-themes'
+import { buildPoemSearchFields } from '../../../utils/poem-search'
 
 const nullableTextFields = [
   'excerpt',
@@ -30,7 +32,11 @@ export default defineEventHandler(async (event) => {
   const [existingPoem] = await db
     .select({
       contentType: schema.poems.contentType,
+      title: schema.poems.title,
       body: schema.poems.body,
+      excerpt: schema.poems.excerpt,
+      collection: schema.poems.collection,
+      stanza: schema.poems.stanza,
     })
     .from(schema.poems)
     .where(eq(schema.poems.id, id))
@@ -46,6 +52,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const languages = body.languages === undefined ? undefined : normalizePoemLanguages(body.languages)
+  const themes = body.themes === undefined ? undefined : normalizePoemThemes(body.themes)
   const values: Partial<typeof schema.poems.$inferInsert> = {
     updatedAt: new Date(),
   }
@@ -105,6 +112,25 @@ export default defineEventHandler(async (event) => {
     values.commentsEnabled = body.commentsEnabled
   }
 
+  const nextNullable = (field: 'excerpt' | 'collection' | 'stanza') => {
+    if (body[field] === undefined) {
+      return existingPoem[field]
+    }
+    return typeof body[field] === 'string' && !body[field].trim()
+      ? null
+      : body[field] as string
+  }
+
+  const searchFields = buildPoemSearchFields({
+    title: body.title !== undefined ? body.title.trim() : existingPoem.title,
+    body: body.body !== undefined ? body.body : existingPoem.body,
+    excerpt: nextNullable('excerpt'),
+    collection: nextNullable('collection'),
+    stanza: nextNullable('stanza'),
+  })
+  values.searchTitle = searchFields.searchTitle
+  values.searchText = searchFields.searchText
+
   const [poem] = await db
     .update(schema.poems)
     .set(values)
@@ -117,6 +143,10 @@ export default defineEventHandler(async (event) => {
 
   if (languages !== undefined) {
     await replacePoemLanguages(id, languages)
+  }
+
+  if (themes !== undefined) {
+    await replacePoemThemes(id, themes)
   }
 
   return poem

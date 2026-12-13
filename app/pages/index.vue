@@ -11,6 +11,7 @@ interface Poem {
   rhymeScheme: string | null
   isCalligram: boolean
   languages: string[]
+  themes: string[]
   image: {
     url: string
     originalFilename: string | null
@@ -30,6 +31,10 @@ interface PoemsResponse {
 interface ReferencesResponse {
   collections: string[]
   forms: string[]
+  stanzas: string[]
+  themes: string[]
+  meters: string[]
+  rhymeSchemes: string[]
   languages: string[]
 }
 
@@ -42,24 +47,47 @@ interface Suggestion {
   }
 }
 
-const search = ref('')
-const collection = ref('')
-const form = ref('')
-const language = ref('')
-const calligram = ref(false)
-const sort = ref('date-desc')
-const page = ref(1)
-const filtersExpanded = ref(false)
+const route = useRoute()
+const router = useRouter()
+
+function queryText(value: unknown) {
+  return typeof value === 'string' ? value : ''
+}
+
+function queryPage(value: unknown) {
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
+}
+
+const search = ref(queryText(route.query.search))
+const searchDebounced = ref(search.value)
+const collection = ref(queryText(route.query.collection))
+const form = ref(queryText(route.query.form))
+const language = ref(queryText(route.query.language))
+const theme = ref(queryText(route.query.theme))
+const meter = ref(queryText(route.query.meter))
+const rhymeScheme = ref(queryText(route.query.rhymeScheme))
+const contentType = ref(queryText(route.query.contentType))
+const calligram = ref(route.query.calligram === 'true')
+const sort = ref(queryText(route.query.sort) || 'date-desc')
+const page = ref(queryPage(route.query.page))
+const filtersExpanded = ref(true)
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 const { data: references } = await useFetch<ReferencesResponse>('/api/poems/references')
 const { data: suggestions, error: suggestionsError } = await useFetch<Suggestion[]>('/api/poems/suggestions', {
   default: () => [],
 })
 const query = computed(() => ({
-  search: search.value || undefined,
+  search: searchDebounced.value.trim() || undefined,
   collection: collection.value || undefined,
   form: form.value || undefined,
   language: language.value || undefined,
+  theme: theme.value || undefined,
+  meter: meter.value || undefined,
+  rhymeScheme: rhymeScheme.value || undefined,
+  contentType: contentType.value || undefined,
   calligram: calligram.value ? 'true' : undefined,
   sort: sort.value,
   page: page.value,
@@ -73,32 +101,104 @@ const { data: response, status, error } = await useFetch<PoemsResponse>('/api/po
   }),
 })
 
-watch([search, collection, form, language, calligram, sort], () => {
+const routeQuery = computed(() => {
+  const next: Record<string, string> = {}
+  if (searchDebounced.value.trim()) {
+    next.search = searchDebounced.value.trim()
+  }
+  if (collection.value) {
+    next.collection = collection.value
+  }
+  if (form.value) {
+    next.form = form.value
+  }
+  if (language.value) {
+    next.language = language.value
+  }
+  if (theme.value) {
+    next.theme = theme.value
+  }
+  if (meter.value) {
+    next.meter = meter.value
+  }
+  if (rhymeScheme.value) {
+    next.rhymeScheme = rhymeScheme.value
+  }
+  if (contentType.value) {
+    next.contentType = contentType.value
+  }
+  if (calligram.value) {
+    next.calligram = 'true'
+  }
+  if (sort.value !== 'date-desc') {
+    next.sort = sort.value
+  }
+  if (page.value > 1) {
+    next.page = String(page.value)
+  }
+  return next
+})
+
+watch([collection, form, language, theme, meter, rhymeScheme, contentType, calligram, sort], () => {
   page.value = 1
 })
 
+watch(search, (value) => {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+  }
+  searchTimer = setTimeout(() => {
+    searchDebounced.value = value
+    page.value = 1
+  }, 300)
+})
+
+watch(routeQuery, (next) => {
+  router.replace({ query: next })
+})
+
+onBeforeUnmount(() => {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+  }
+})
+
 function clearFilters() {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+  }
   search.value = ''
+  searchDebounced.value = ''
   collection.value = ''
   form.value = ''
   language.value = ''
+  theme.value = ''
+  meter.value = ''
+  rhymeScheme.value = ''
+  contentType.value = ''
   calligram.value = false
   sort.value = 'date-desc'
   page.value = 1
 }
 
 useSeoMeta({
-  title: 'Yowaki - créations diverses',
-  description: 'Quelques créations au fil du criterium.',
+  title: 'Accueil',
+  description: 'Bienvenue dans les créations de Yowaki : poèmes, sonnets, calligrammes et documents à parcourir.',
 })
 </script>
 
 <template>
   <main>
-    <section class="mb-8">
+    <section class="mb-8" aria-labelledby="accueil-title">
+      <p class="text-overline mb-1">Le recueil</p>
+      <h1 id="accueil-title" class="text-h3 text-sm-h2 mb-3">Yowaki — créations diverses</h1>
+      <p class="text-body-1 text-medium-emphasis welcome-text mb-6">
+        Bienvenue dans les créations de Yowaki : poèmes, sonnets, calligrammes et documents à parcourir.
+        Utilisez la recherche et les filtres pour explorer le recueil par collection, forme, thème, métrique ou langue.
+      </p>
       <v-img
-        src="https://res.cloudinary.com/dqc9sksg/image/upload/c_crop,w_1920,h_540,x_0,y_150/v1790426661/Bandeau_site_de_po%C3%A8mes_Yowaki.png"
-        alt="Yowaki - créations diverses"
+        src="https://res.cloudinary.com/dqc9sksg/image/upload/f_auto,q_auto/c_crop,w_1920,h_540,x_0,y_150/v1790426661/Bandeau_site_de_po%C3%A8mes_Yowaki.png"
+        alt="Bandeau illustré des créations de Yowaki"
         :aspect-ratio="32 / 9"
         cover
         rounded="xl"
@@ -120,7 +220,7 @@ useSeoMeta({
               <v-card-title class="text-wrap">{{ poem.title }}</v-card-title>
             </v-card-item>
             <v-img
-              :src="poem.image.url"
+              :src="cloudinaryImageUrl(poem.image.url, 480)"
               :alt="poem.image.originalFilename || poem.title"
               height="240"
               contain
@@ -173,10 +273,34 @@ useSeoMeta({
             </v-row>
             <v-row align="center" class="mt-1">
               <v-col cols="12" sm="4">
+                <v-select v-model="theme" :items="references?.themes" label="Thème" clearable hide-details />
+              </v-col>
+              <v-col cols="12" sm="4">
+                <v-select v-model="meter" :items="references?.meters" label="Métrique" clearable hide-details />
+              </v-col>
+              <v-col cols="12" sm="4">
+                <v-select v-model="rhymeScheme" :items="references?.rhymeSchemes" label="Schéma de rimes" clearable hide-details />
+              </v-col>
+            </v-row>
+            <v-row align="center" class="mt-1">
+              <v-col cols="12" sm="4">
+                <v-select
+                  v-model="contentType"
+                  :items="[
+                    { title: 'Poème', value: 'poem' },
+                    { title: 'Document PDF', value: 'document' },
+                  ]"
+                  label="Type de contenu"
+                  clearable
+                  hide-details
+                />
+              </v-col>
+              <v-col cols="12" sm="4">
                 <v-checkbox v-model="calligram" label="Calligrammes" hide-details class="calligram-filter" />
               </v-col>
-              <v-col cols="12" sm="8">
-                <v-select v-model="sort" :items="[
+              <v-col cols="12" sm="4">
+                <v-select
+v-model="sort" :items="[
                   { title: 'Date : plus récent → plus ancien', value: 'date-desc' },
                   { title: 'Date : plus ancien → plus récent', value: 'date-asc' },
                   { title: 'Nom (A-Z)', value: 'title-asc' },
@@ -205,7 +329,7 @@ useSeoMeta({
         <v-card :to="`/poems/${poem.id}`" class="h-100 d-flex flex-column" rounded="xl" elevation="2">
           <v-img
             v-if="poem.image"
-            :src="poem.image.url"
+            :src="cloudinaryImageUrl(poem.image.url, 640)"
             :alt="poem.image.originalFilename || poem.title"
             height="180"
             cover
@@ -219,13 +343,23 @@ useSeoMeta({
               <v-chip v-if="poem.contentType === 'document'" size="small" color="secondary">PDF</v-chip>
               <v-chip v-if="poem.form" size="small">{{ poem.form }}</v-chip>
               <v-chip v-if="poem.meter" size="small" variant="outlined">{{ poem.meter }}</v-chip>
+              <v-chip
+                v-for="themeName in poem.themes.slice(0, 2)"
+                :key="themeName"
+                size="small"
+                color="secondary"
+                variant="tonal"
+              >
+                {{ themeName }}
+              </v-chip>
             </div>
             <p class="text-body-2 text-medium-emphasis line-clamp-4 mb-0">{{ poem.excerpt }}</p>
           </v-card-text>
           <v-card-actions>
-            <v-btn color="primary" variant="text" append-icon="mdi-arrow-right">
+            <span class="text-primary font-weight-medium d-inline-flex align-center">
               {{ poem.contentType === 'document' ? 'Ouvrir le document' : 'Lire le poème' }}
-            </v-btn>
+              <v-icon icon="mdi-arrow-right" size="small" class="ml-1" />
+            </span>
           </v-card-actions>
         </v-card>
       </v-col>
@@ -240,5 +374,16 @@ useSeoMeta({
 <style scoped>
 .calligram-filter :deep(.v-label) {
   white-space: nowrap;
+}
+
+.welcome-text {
+  max-width: 70ch;
+}
+
+.line-clamp-4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 </style>

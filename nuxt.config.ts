@@ -4,6 +4,7 @@ export default defineNuxtConfig({
   modules: [
     '@nuxthub/core',
     '@nuxtjs/cloudinary',
+    '@nuxt/eslint',
     'nuxt-auth-utils',
     'vuetify-nuxt-module',
   ],
@@ -56,6 +57,7 @@ export default defineNuxtConfig({
     },
     public: {
       cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
+      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://yowaki-poetry.yboawhafkuil.workers.dev',
     },
   },
 })

@@ -35,13 +35,14 @@ export async function uploadToCloudinary(
   }
 
   const timestamp = Math.floor(Date.now() / 1000)
-  const params = { public_id: publicId, timestamp, overwrite: 1 }
+  const params = { public_id: publicId, timestamp, overwrite: 1, invalidate: 1 }
   const formData = new FormData()
   formData.append('file', new Blob([body], { type: contentType }))
   formData.append('api_key', config.apiKey)
   formData.append('timestamp', String(timestamp))
   formData.append('public_id', publicId)
   formData.append('overwrite', '1')
+  formData.append('invalidate', '1')
   formData.append('signature', await signUpload(params, config.apiSecret))
 
   const response = await fetch(
@@ -68,10 +69,11 @@ export async function deleteFromCloudinary(
   }
 
   const timestamp = Math.floor(Date.now() / 1000)
-  const params = { public_id: publicId, timestamp }
+  const params = { public_id: publicId, timestamp, invalidate: 1 }
   const formData = new URLSearchParams({
     public_id: publicId,
     timestamp: String(timestamp),
+    invalidate: '1',
     api_key: config.apiKey,
     signature: await signUpload(params, config.apiSecret),
   })

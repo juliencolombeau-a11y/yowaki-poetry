@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useHead({
+  htmlAttrs: { lang: 'fr' },
   titleTemplate: '%s | Yowaki - créations diverses',
   meta: [
     { name: 'theme-color', content: '#A84618' },

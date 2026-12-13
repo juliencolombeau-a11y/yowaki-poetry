@@ -1,6 +1,6 @@
 import { count } from 'drizzle-orm'
 import { db, schema } from 'hub:db'
-import { normalizeEmail, validatePassword } from '../../utils/auth'
+import { normalizeEmail, validatePassword } from '../../utils/password'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)

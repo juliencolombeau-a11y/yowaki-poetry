@@ -21,16 +21,41 @@ function sqlString(value) {
   return `'${String(value).replaceAll("'", "''")}'`
 }
 
+function sqlNonNullString(value) {
+  return `'${String(value ?? '').replaceAll("'", "''")}'`
+}
+
+function normalizeSearchTerm(value) {
+  if (!value) {
+    return ''
+  }
+
+  return String(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/[’‘]/g, "'")
+}
+
+function buildSearchFields(poem) {
+  const stanza = null
+  return {
+    searchTitle: normalizeSearchTerm(poem.title),
+    searchText: [poem.title, poem.body, poem.excerpt, poem.collection, stanza]
+      .filter((value) => Boolean(value))
+      .map((value) => normalizeSearchTerm(value))
+      .join('\n'),
+  }
+}
+
 function sqlInteger(value) {
   return Number.isInteger(value) ? String(value) : 'NULL'
 }
 
 function sqlBoolean(value) {
   return value ? '1' : '0'
-}
-
-function uniqueValues(values) {
-  return [...new Set(values.filter((value) => typeof value === 'string' && value.trim()))]
 }
 
 const now = Math.floor(Date.now() / 1000)
@@ -53,14 +78,15 @@ for (const poem of poems) {
   const rhymeScheme = poem.meterAndRhyme?.split(' / ').slice(1).join(' / ') || null
   const creationDate = poem.date || null
   const legacyId = sqlInteger(poem.legacyId)
+  const search = buildSearchFields(poem)
   statements.push(
     [
       'INSERT INTO poems',
-      '(legacy_id, document_order, title, body, excerpt, collection, form, stanza, meter, rhyme_scheme, is_calligram, content_type, creation_date, notes, created_at, updated_at)',
+      '(legacy_id, document_order, title, body, excerpt, collection, form, stanza, meter, rhyme_scheme, is_calligram, content_type, creation_date, notes, search_title, search_text, created_at, updated_at)',
       'VALUES',
-      `(${legacyId}, ${sqlInteger(poem.documentOrder)}, ${sqlString(poem.title)}, ${sqlString(poem.body)}, ${sqlString(poem.excerpt)}, ${sqlString(poem.collection)}, ${sqlString(poem.form)}, NULL, ${sqlString(meter)}, ${sqlString(rhymeScheme)}, ${sqlBoolean(poem.isCalligram)}, 'poem', ${sqlString(creationDate)}, NULL, ${now}, ${now})`,
+      `(${legacyId}, ${sqlInteger(poem.documentOrder)}, ${sqlString(poem.title)}, ${sqlString(poem.body)}, ${sqlString(poem.excerpt)}, ${sqlString(poem.collection)}, ${sqlString(poem.form)}, NULL, ${sqlString(meter)}, ${sqlString(rhymeScheme)}, ${sqlBoolean(poem.isCalligram)}, 'poem', ${sqlString(creationDate)}, NULL, ${sqlNonNullString(search.searchTitle)}, ${sqlNonNullString(search.searchText)}, ${now}, ${now})`,
       'ON CONFLICT(document_order) DO UPDATE SET',
-      `legacy_id = excluded.legacy_id, title = excluded.title, body = excluded.body, excerpt = excluded.excerpt, collection = excluded.collection, form = excluded.form, stanza = excluded.stanza, meter = excluded.meter, rhyme_scheme = excluded.rhyme_scheme, is_calligram = excluded.is_calligram, content_type = excluded.content_type, creation_date = excluded.creation_date, updated_at = excluded.updated_at;`,
+      `legacy_id = excluded.legacy_id, title = excluded.title, body = excluded.body, excerpt = excluded.excerpt, collection = excluded.collection, form = excluded.form, stanza = excluded.stanza, meter = excluded.meter, rhyme_scheme = excluded.rhyme_scheme, is_calligram = excluded.is_calligram, content_type = excluded.content_type, creation_date = excluded.creation_date, search_title = excluded.search_title, search_text = excluded.search_text, updated_at = excluded.updated_at;`,
     ].join(' '),
   )
 }
