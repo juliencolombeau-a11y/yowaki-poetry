@@ -190,12 +190,7 @@ useSeoMeta({
 <template>
   <main>
     <section class="mb-8" aria-labelledby="accueil-title">
-      <p class="text-overline mb-1">Le recueil</p>
-      <h1 id="accueil-title" class="text-h3 text-sm-h2 mb-3">Yowaki — créations diverses</h1>
-      <p class="text-body-1 text-medium-emphasis welcome-text mb-6">
-        Bienvenue dans les créations de Yowaki : poèmes, sonnets, calligrammes et documents à parcourir.
-        Utilisez la recherche et les filtres pour explorer le recueil par collection, forme, thème, métrique ou langue.
-      </p>
+      <h1 id="accueil-title" class="sr-only">Yowaki — créations diverses</h1>
       <v-img
         src="https://res.cloudinary.com/dqc9sksg/image/upload/f_auto,q_auto/c_crop,w_1920,h_540,x_0,y_150/v1790426661/Bandeau_site_de_po%C3%A8mes_Yowaki.png"
         alt="Bandeau illustré des créations de Yowaki"
@@ -376,8 +371,16 @@ v-model="sort" :items="[
   white-space: nowrap;
 }
 
-.welcome-text {
-  max-width: 70ch;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .line-clamp-4 {

@@ -5,6 +5,15 @@
         <v-toolbar-title class="font-weight-bold navigation-title">Yowaki - créations diverses</v-toolbar-title>
         <v-btn to="/" icon="mdi-home" aria-label="Accueil" variant="text" class="d-sm-none" />
         <v-btn to="/" variant="text" prepend-icon="mdi-home" class="d-none d-sm-flex">Accueil</v-btn>
+        <v-btn
+          to="/admin"
+          icon="mdi-lock-outline"
+          aria-label="Administration"
+          title="Administration"
+          variant="text"
+          size="small"
+          class="admin-access"
+        />
       </v-container>
     </v-app-bar>
 
@@ -27,6 +36,16 @@
   font-size: 0.9rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-access {
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.admin-access:hover,
+.admin-access:focus-visible {
+  opacity: 1;
 }
 
 @media (min-width: 600px) {
