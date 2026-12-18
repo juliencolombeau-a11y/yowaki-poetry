@@ -5,7 +5,7 @@
 La V1 est déployée sur Cloudflare Workers à l'adresse :
 `https://yowaki-poetry.yboawhafkuil.workers.dev`.
 
-Elle utilise une base Cloudflare D1 contenant **494 poèmes**, le binding `DB`, des sessions `nuxt-auth-utils` et Cloudinary pour les médias. Le compte administrateur initial a été créé et le secret temporaire de bootstrap a été supprimé après déploiement.
+Elle utilise une base Cloudflare D1 contenant **558 ressources** (le corpus initial de 494 poèmes a été enrichi depuis), le binding `DB`, des sessions `nuxt-auth-utils` et Cloudinary pour les médias. Le compte administrateur initial a été créé et le secret temporaire de bootstrap a été supprimé après déploiement. Les fonctionnalités publiques de notes et de commentaires sont déployées depuis le 10 octobre 2026.
 
 ## 1. Objet du projet
 
@@ -32,6 +32,11 @@ Les ressources longues dont le contenu est un PDF peuvent être publiées dans l
 - téléversement séparé d'un PDF et de son illustration/couverture ;
 - affichage du PDF dans un lecteur intégré sur la fiche publique ;
 - suggestions de trois ressources aléatoires disposant d'une image ;
+- notation à cinq pois sur les fiches publiques, avec résultat visuel fractionnaire et nombre de votes, sans moyenne numérique ;
+- commentaires publics avec pseudonyme obligatoire, modération avant publication et date affichée ;
+- réglages indépendants d'activation des notes et commentaires, globalement et par fiche, actifs par défaut ;
+- administration de la file des commentaires, publication, retrait et suppression ;
+- protections discrètes contre l'abus des contributions ;
 - connexion d'un administrateur ;
 - création, modification et suppression d'une fiche ;
 - import initial contrôlé du CSV et du corpus Markdown ;
@@ -40,7 +45,8 @@ Les ressources longues dont le contenu est un PDF peuvent être publiées dans l
 
 ### 2.2 Hors périmètre initial
 
-- comptes publics, commentaires et notation ;
+- comptes publics et identité vérifiée des votants ;
+- protection par défi CAPTCHA/Cloudflare Turnstile au lancement ; à réévaluer prochainement selon les spams et abus observés ;
 - édition collaborative ou workflow de validation à plusieurs niveaux ;
 - analyse automatique parfaite de la métrique, des rimes ou des thèmes ;
 - génération automatique d'illustrations ;
@@ -90,6 +96,12 @@ La fiche doit afficher :
 - des liens vers les résultats partageant une caractéristique.
 
 Les URL de fiches doivent être stables et partageables. L'identifiant technique peut être utilisé dans un premier temps ; un slug pourra être ajouté ensuite si le besoin SEO ou éditorial le justifie.
+
+Les notes sont des valeurs de 1 à 5 associées à un navigateur au moyen d'un cookie sécurisé signé. Le visiteur peut modifier son vote depuis ce navigateur ; cette limitation ne représente pas une identité unique et peut être contournée en changeant de navigateur ou en supprimant les cookies. Le public voit le nombre de votes, y compris zéro, et les cinq pois remplis selon le résultat agrégé, sans moyenne ni note chiffrée.
+
+Les commentaires exigent un pseudonyme de 1 à 50 caractères et un texte de 1 à 500 caractères. Ils sont toujours en attente jusqu'à validation par l'administration ; seuls les commentaires approuvés sont retournés par l'API publique. Le contenu est rendu comme texte brut. Les systèmes peuvent être désactivés indépendamment au niveau global ou par fiche : la désactivation ferme les nouvelles contributions sans effacer les votes ni les commentaires déjà publiés. Les deux sont actifs par défaut pour les fiches existantes et les nouvelles.
+
+La première ligne de défense anti-abus combine champ piège, délai minimal signé, contrôle de l'origine de la requête, cookie visiteur signé et limites de commentaires (une par minute et cinq par jour et par navigateur). Ces protections ralentissent les automatismes simples, mais ne remplacent pas une solution anti-bot dédiée. Réévaluer prochainement Cloudflare Turnstile selon les abus constatés ; si activé, son jeton doit être vérifié côté serveur.
 
 ### 4.3 Administration
 
@@ -301,6 +313,8 @@ En production :
 La configuration de production actuelle déclare un unique binding D1 `DB`, utilisé par NuxtHub. Ne jamais ajouter un second binding vers la même base. Un build réussi ne prouve pas que les migrations, secrets et données de production sont corrects.
 
 Après le premier bootstrap, `NUXT_BOOTSTRAP_SECRET` doit être supprimé de Cloudflare et l'application redéployée. Toute évolution de schéma doit ajouter une nouvelle migration versionnée, puis être appliquée à D1 avant le déploiement du code qui l'utilise.
+
+Le workflow GitHub actuel effectue typecheck, build et déploiement du Worker, mais pas l'application des migrations D1. Cette étape reste manuelle : sauvegarder/exporter la base, vérifier le schéma et le nombre de ressources, appliquer uniquement les migrations en attente, contrôler de nouveau les données, puis déployer le code. L'automatisation nécessite un jeton GitHub/Cloudflare avec les droits D1 minimaux requis ; ne pas réactiver une migration automatique avant d'avoir testé son autorisation sur une base sûre.
 
 Les exports `.data/` servent uniquement aux opérations locales ou d'import ponctuel. Ils restent exclus de GitHub et ne doivent pas être servis par l'application.
 

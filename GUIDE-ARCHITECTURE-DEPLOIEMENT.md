@@ -155,6 +155,18 @@ npx wrangler d1 migrations apply <nom-de-la-base> --remote
 
 Le build de l'application et la migration de la base sont deux opérations distinctes. Un build réussi ne prouve pas que le schéma D1 est à jour.
 
+Avant toute migration distante d'une base existante :
+
+1. confirmer l'identifiant de la base et examiner son schéma ainsi que l'historique des migrations ;
+2. créer et vérifier un export de sauvegarde dans `.data/` (ce dossier est ignoré par Git) ;
+3. comparer le nombre de lignes des tables métier avant et après l'opération ;
+4. appliquer uniquement les migrations en attente, puis vérifier leur statut et les données ;
+5. déployer ensuite le code qui dépend du nouveau schéma.
+
+Ne jamais rejouer la migration initiale sur une base déjà alimentée. Si la base est déjà créée mais que l'historique `d1_migrations` est incomplet, vérifier précisément le schéma existant et enregistrer une baseline uniquement après confirmation qu'il correspond à la migration initiale. Une migration de baseline ne doit ni créer ni supprimer les tables métier.
+
+**État au 10 octobre 2026 :** les migrations `0001_feedback.sql` et `0002_feedback-comment-limits.sql` sont appliquées à D1 en production. La base a été exportée avant l'opération dans `.data/feedback-predeploy.sql` ; le contrôle après migration a confirmé les 558 ressources existantes et zéro ligne initiale dans les tables de contributions.
+
 ## Import initial et transfert des données
 
 Une future application de poèmes peut démarrer vide. Si elle reprend des données existantes, traiter l'import comme une opération ponctuelle et documentée, séparée du fonctionnement courant de l'application.
@@ -230,7 +242,7 @@ Tester les autorisations avec trois profils : visiteur non connecté, éditeur e
 
 ### Déploiement automatique avec GitHub Actions
 
-Le workflow `.github/workflows/deploy.yml` se déclenche sur chaque push vers `main` et peut aussi être lancé manuellement depuis l'onglet **Actions** de GitHub. Il installe les dépendances avec `npm ci --legacy-peer-deps`, effectue le typecheck, le build avec le preset `cloudflare_module`, puis `wrangler deploy`.
+Le workflow `.github/workflows/deploy.yml` se déclenche sur chaque push vers `main` et peut aussi être lancé manuellement depuis l'onglet **Actions** de GitHub. Il installe les dépendances avec `npm ci --legacy-peer-deps`, effectue le typecheck, le build avec le preset `cloudflare_module`, puis `wrangler deploy`. **Il n'applique pas les migrations D1** : celles-ci doivent être vérifiées, sauvegardées et appliquées manuellement avant le push du code qui les requiert.
 
 Créer un environnement GitHub nommé `Production`, puis ajouter :
 
@@ -241,7 +253,7 @@ Créer un environnement GitHub nommé `Production`, puis ajouter :
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | identifiant du compte Cloudflare |
 | Secret | `CLOUDFLARE_API_TOKEN` | token Cloudflare limité au déploiement Workers |
 
-Le token doit disposer au minimum du droit **Account - Workers Scripts - Edit** ainsi que de la lecture du compte nécessaire à Wrangler. Le modèle de token **Edit Cloudflare Workers** convient généralement. Ne jamais mettre les secrets Cloudinary ou de session dans le dépôt : ils restent configurés dans Cloudflare Production.
+Le token doit disposer au minimum du droit **Account - Workers Scripts - Edit** ainsi que de la lecture du compte nécessaire à Wrangler. Le modèle de token **Edit Cloudflare Workers** convient généralement pour le déploiement du Worker. L'application des migrations depuis GitHub nécessiterait en plus les permissions D1 minimales ; ne pas ajouter cette étape au workflow avant d'avoir configuré et testé ces droits. Ne jamais mettre les secrets Cloudinary ou de session dans le dépôt : ils restent configurés dans Cloudflare Production.
 
 Après configuration, un push vers `main` doit créer une exécution `Deploy to Cloudflare Workers` dans GitHub Actions. Vérifier que les étapes d'installation, de typecheck, de build et de déploiement réussissent. Le déploiement peut être relancé avec **Run workflow** sans nouveau commit.
 
@@ -258,13 +270,24 @@ npx wrangler deploy --dry-run
 
 Le build doit réussir avant toute migration ou tout déploiement. Le fichier Wrangler généré doit être inspecté pour confirmer les bindings et le preset Cloudflare.
 
-### Initialiser la base et préparer le premier déploiement
+### Initialiser une base vide
 
 ```powershell
 npx wrangler d1 execute <nom-de-la-base> --remote --file .output/server/db/migrations/0000_initial-schema.sql --yes
 ```
 
-Pour les migrations suivantes, utiliser le dossier et la configuration Wrangler générés par le build, ou fournir explicitement le chemin de migration approprié. La commande `d1 migrations apply` lancée depuis la racine cherche par défaut un dossier `migrations` qui n'existe pas dans ce projet.
+Pour une base existante, ne pas exécuter cette commande d'initialisation. Pour les migrations suivantes, utiliser le dossier et la configuration Wrangler générés par le build, ou fournir explicitement le chemin de migration approprié. La commande `d1 migrations apply` lancée depuis la racine cherche par défaut un dossier `migrations` qui n'existe pas dans ce projet ; la configuration `wrangler.jsonc` du dépôt référence `server/db/migrations`.
+
+Pour sauvegarder puis appliquer une migration ultérieure sur D1 :
+
+```powershell
+npx wrangler d1 export yowaki-poetry --remote --output .data\pre-migration.sql
+npx wrangler d1 migrations list yowaki-poetry --remote
+npx wrangler d1 migrations apply yowaki-poetry --remote
+npx wrangler d1 migrations list yowaki-poetry --remote
+```
+
+Avant et après la migration, interroger les compteurs métier (par exemple `SELECT COUNT(*) FROM poems;`) et vérifier les colonnes/tables attendues. Ne pas importer de nouveau le corpus lors d'une migration additive.
 
 Si des données initiales existent, effectuer l'import après les migrations et avant les tests fonctionnels complets. Après le premier déploiement, les mises à jour courantes passent par un push vers `main`. Redéployer après toute modification de variable ou de secret : le build peut lire ces valeurs et Cloudflare ne les ajoute pas rétroactivement à une version déjà construite.
 
@@ -289,6 +312,7 @@ Tester dans cet ordre :
 8. logs Cloudflare sans secret exposé ;
 9. session après rechargement et expiration ;
 10. affichage mobile et clavier.
+11. notation et commentaire publics, modération, limites anti-abus et réglages d'activation.
 
 Conserver la date du déploiement, le commit utilisé, l'état des migrations et le résultat des tests. Cette trace facilite un retour arrière ou une nouvelle reprise par un agent IA.
 
@@ -333,14 +357,19 @@ Mettre à jour régulièrement Nuxt, NuxtHub, Wrangler, `nuxt-auth-utils`, Drizz
 ### Après le déploiement
 
 - [ ] Les migrations distantes sont à jour.
+- [ ] Un export vérifié de la base existe avant toute migration distante.
+- [ ] Le nombre de ressources métier est identique avant et après la migration, sauf changement explicitement prévu.
 - [ ] Les données initiales sont présentes et comptées.
 - [ ] Le premier administrateur peut se connecter.
 - [ ] Le secret d'initialisation a été supprimé.
 - [ ] Les écritures non authentifiées sont refusées.
+- [ ] Les commentaires en attente ne sont pas exposés publiquement.
+- [ ] Les notes et commentaires peuvent être activés/désactivés indépendamment, sans effacer l'existant.
 - [ ] Les rôles sont vérifiés côté serveur.
 - [ ] Les uploads fonctionnent sans exposer les clés Cloudinary.
 - [ ] Les logs ne contiennent aucun secret.
 - [ ] Le parcours public fonctionne sans compte.
+- [ ] Les protections anti-abus sont surveillées ; réévaluer prochainement Cloudflare Turnstile selon le spam réel.
 
 ## Consignes pour un agent IA
 

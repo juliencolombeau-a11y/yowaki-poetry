@@ -1,6 +1,6 @@
 # Roadmap — Yowaki Poetry
 
-> État au 3 octobre 2026 : V1 déployée sur Cloudflare Workers, avec D1 et Cloudinary opérationnels ; le catalogue, les suggestions illustrées, l'administration des métadonnées et les ressources PDF sont en place.
+> État au 10 octobre 2026 : le catalogue, l'administration, les médias PDF/image et les contributions publiques sont déployés sur Cloudflare Workers. D1 contient 558 ressources ; les migrations de notation/commentaires sont appliquées. Les pois, les commentaires modérés, les réglages globaux et par fiche sont en place.
 > URL actuelle : `https://yowaki-poetry.yboawhafkuil.workers.dev`
 
 Cette roadmap transforme les documents métier existants en une application déployable. Les phases doivent être réalisées dans l'ordre lorsque la phase suivante dépend du schéma ou des décisions de la précédente.
@@ -129,6 +129,7 @@ Cette roadmap transforme les documents métier existants en une application dép
 - revue clavier, focus, contrastes, textes alternatifs et mobile ;
 - vérifier les logs et l'absence de secrets ;
 - vérifier qu'aucun HTML non fiable n'est injecté depuis les poèmes.
+- tester les limites anti-abus des contributions publiques et l'absence d'exposition des commentaires en attente.
 
 **Sortie attendue :** checklist V1 complète, anomalies bloquantes corrigées.
 
@@ -150,10 +151,18 @@ Cette roadmap transforme les documents métier existants en une application dép
 
 **Sortie obtenue :** Worker et D1 de production fonctionnels ; bootstrap supprimé après création de l'administrateur ; déploiement automatique actif sur `main`.
 
+**État actuel :** la V1 est déployée. Le déploiement de la fonctionnalité de contributions (commits `fcb39b5` et `ee50914`) a appliqué les migrations `0001_feedback.sql` et `0002_feedback-comment-limits.sql` à la base existante sans remplacer ses données. Le nombre de ressources vérifié après migration est de 558. Une sauvegarde préalable a été exportée dans `.data/feedback-predeploy.sql` (fichier local ignoré par Git).
+
+Le workflow GitHub déploie le Worker, mais n'applique pas automatiquement les migrations D1 : le jeton Cloudflare GitHub utilisé au déploiement n'a pas les droits D1. Appliquer explicitement chaque migration distante après sauvegarde et vérification du schéma existant, puis déployer le code compatible. Pour automatiser cette étape ultérieurement, il faudra accorder au jeton les permissions minimales D1 nécessaires et revoir la procédure avant de réintroduire une étape de migration dans le workflow.
+
 ## Phase 10 — Stabilisation et évolutions
 
 **Objectif :** consolider le fonctionnement après mise en ligne.
 
+- surveiller le volume et la qualité des votes/commentaires, les faux positifs et les tentatives automatisées ;
+- réévaluer prochainement l'ajout de Cloudflare Turnstile : l'anti-abus actuel (cookies signés, délai, champ piège et limites de fréquence) est discret mais ne bloque pas les robots déterminés ;
+- si Turnstile est activé, vérifier le jeton exclusivement côté serveur, le protéger par des secrets côté serveur et prévoir un parcours de repli accessible ;
+- maintenir le workflow GitHub sans migration distante automatique tant que son jeton n'a pas les droits D1 nécessaires ;
 - surveiller erreurs et temps de réponse ;
 - corriger les problèmes éditoriaux issus de l'import ;
 - documenter sauvegarde, migration et retour arrière ;
